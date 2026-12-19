@@ -405,6 +405,9 @@ void GuiMenu::openJoystickLedSettings()
 	// 两种硬件: mcu_led (UART 字节协议) / ws2812 (SPI, 效果是常驻进程)
 	const std::string hwInfo = getShOutput("/usr/local/bin/console_detect -s 2>/dev/null");
 	const bool isWs2812 = hwInfo.find("LED_TYPE=ws2812") != std::string::npos;
+	// gpio: plain on/off LED pins (QRD Vortex F5: white, orange, both = pink).
+	// No brightness; breathing is done in software by ledctl.
+	const bool isGpio = hwInfo.find("LED_TYPE=gpio") != std::string::npos;
 
 	int ledEnabled = 0, ledMode = 3, ledBri = 5;
 	std::string wsMode = "Joystick", wsBri = "HIGH";
@@ -442,7 +445,33 @@ void GuiMenu::openJoystickLedSettings()
 	});
 	s->addWithLabel(_("LED LIGHTING"), ledSwitch);
 
-	if (isWs2812)
+	if (isGpio)
+	{
+		static const std::pair<const char*, int> gpioEffects[] = {
+			{ "White", 1 }, { "Orange", 3 }, { "Pink", 2 },
+			{ "Breathing White", 17 }, { "Breathing Orange", 19 }, { "Breathing Pink", 18 },
+		};
+
+		auto ledEffect = std::make_shared<OptionListComponent<std::string>>(mWindow, _("LED EFFECT"), false);
+		bool ledModeFound = false;
+		for (const auto& effect : gpioEffects)
+		{
+			ledEffect->add(_(effect.first), std::to_string(effect.second), effect.second == ledMode);
+			if (effect.second == ledMode)
+				ledModeFound = true;
+		}
+		if (!ledModeFound)
+			ledEffect->selectFirstItem();
+
+		ledEffect->setSelectedChangedCallback([](const std::string& mode)
+		{
+			const std::string cmd = "sudo /usr/local/bin/ledctl mode " + mode;
+			if (system(cmd.c_str()) != 0)
+				LOG(LogWarning) << "ledctl mode failed";
+		});
+		s->addWithLabel(_("LED EFFECT"), ledEffect);
+	}
+	else if (isWs2812)
 	{
 		static const std::pair<const char*, const char*> wsEffects[] = {
 			{ "Joystick", "Joystick" },
