@@ -39,6 +39,15 @@ jobs:
           ls -la /usr/lib/aarch64-linux-gnu/ | grep -i -E "libmali|libGLES|libEGL" || true
           ldconfig
 
+      - name: Install libgo2 headers
+        run: |
+          # Renderer_GLES10.cpp still includes <go2/audio.h>; no go2 call is
+          # live, so the headers are enough.
+          git clone -q --depth 1 https://github.com/OtherCrashOverride/libgo2.git /tmp/libgo2
+          mkdir -p /usr/include/go2
+          cp /tmp/libgo2/src/*.h /usr/include/go2/
+          ls /usr/include/go2
+
       - name: Build
         run: |
           cmake -DCMAKE_BUILD_TYPE=Release .
