@@ -1,0 +1,56 @@
+name: Build EmulationStation (dArkOS4RK3562 / Vortex)
+
+# Builds the arm64 EmulationStation used by llj503's dArkOS4RK3562 image, on
+# Debian trixie like the image itself, linked against the Rockchip libmali
+# packages in this repo ("Embedded OpenGL"). The binary is uploaded as the
+# emulationstation-arm64 artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [3562-vortex]
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential cmake pkg-config file binutils \
+            libsdl2-dev libsdl2-mixer-dev libfreetype-dev libfreeimage-dev \
+            libcurl4-openssl-dev rapidjson-dev libasound2-dev libvlc-dev libvlccore-dev \
+            libudev-dev libboost-dev gettext libx11-dev libsm-dev libice-dev libxext-dev
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install libmali
+        run: |
+          for d in libmali-rk-bifrost-*_arm64.deb libmali-rk-dev_*_arm64.deb; do
+            dpkg-deb -x "$d" /
+          done
+          ls -la /usr/lib/aarch64-linux-gnu/ | grep -i -E "libmali|libGLES|libEGL" || true
+          ldconfig
+
+      - name: Build
+        run: |
+          cmake -DCMAKE_BUILD_TYPE=Release .
+          make -j"$(nproc)"
+          strip emulationstation
+          file emulationstation
+          readelf -d emulationstation | grep NEEDED
+          mkdir -p out
+          cp emulationstation out/
+          (cd out && sha256sum emulationstation | tee SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulationstation-arm64
+          path: out/
