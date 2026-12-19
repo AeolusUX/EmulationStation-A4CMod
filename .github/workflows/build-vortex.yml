@@ -50,7 +50,11 @@ jobs:
 
       - name: Build
         run: |
-          cmake -DCMAKE_BUILD_TYPE=Release .
+          # The old libmali package also brings a libgbm without the newer
+          # calls Debian SDL2 uses. They resolve on the device, which has a
+          # newer libmali, so do not fail the link on them here.
+          cmake -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined" .
           make -j"$(nproc)"
           strip emulationstation
           file emulationstation
